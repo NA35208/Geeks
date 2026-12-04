@@ -1,0 +1,56 @@
+<%- include('../partials/header') %>
+
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold">Authors Directory</h1>
+    <p class="text-sm text-slate-600"><%= totalAuthors %> author(s) found</p>
+  </div>
+  <form action="/authors" method="GET" class="flex gap-2">
+    <input type="text" name="q" value="<%= search %>" placeholder="Search author or nationality..." class="px-3 py-1.5 border border-slate-300 rounded-md text-sm" />
+    <button type="submit" class="bg-indigo-600 text-white px-4 py-1.5 rounded-md text-sm font-medium">Search</button>
+  </form>
+</div>
+
+<% if (authors.length === 0) { %>
+  <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500">
+    No authors found.
+  </div>
+<% } else { %>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    <% authors.forEach((author) => { %>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <h2 class="text-lg font-bold mb-1">
+            <a href="/authors/<%= author._id %>" class="hover:text-indigo-600"><%= author.name %></a>
+          </h2>
+          <p class="text-sm text-slate-600 mb-2"><%= author.nationality %><%= author.birthYear ? ` · b. ${author.birthYear}` : '' %></p>
+          <p class="text-sm text-slate-500 mb-3"><%= author.books.length %> book(s) in catalog</p>
+        </div>
+        <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-sm">
+          <a href="/authors/<%= author._id %>" class="text-indigo-600 hover:underline font-medium">Profile</a>
+          <div class="flex items-center gap-3">
+            <a href="/authors/<%= author._id %>/edit" class="text-amber-600 hover:underline">Edit</a>
+            <form action="/authors/<%= author._id %>?_method=DELETE" method="POST" class="delete-confirm-form" data-item-name="<%= author.name %>">
+              <button type="submit" class="text-rose-600 hover:underline">Delete</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+
+<% if (totalPages > 1) { %>
+  <div class="mt-8 flex items-center justify-center gap-2">
+    <% for (let p = 1; p <= totalPages; p += 1) { %>
+      <a
+        href="/authors?page=<%= p %>&q=<%= encodeURIComponent(search) %>"
+        class="px-3 py-1.5 rounded-md text-sm font-medium <%= p === currentPage ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100' %>"
+      >
+        <%= p %>
+      </a>
+    <% } %>
+  </div>
+<% } %>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,89 @@
+<%- include('../partials/header') %>
+
+<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold">Books Catalog</h1>
+    <p class="text-sm text-slate-600"><%= totalBooks %> book(s) found</p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <form action="/books" method="GET" class="flex flex-wrap items-center gap-2">
+      <input type="text" name="q" value="<%= search %>" placeholder="Title, ISBN, tag..." class="px-3 py-1.5 border border-slate-300 rounded-md text-sm" />
+      <select name="genre" class="px-3 py-1.5 border border-slate-300 rounded-md text-sm bg-white">
+        <option value="">All Genres</option>
+        <% genres.forEach((g) => { %>
+          <option value="<%= g %>" <%= selectedGenre === g ? 'selected' : '' %>><%= g %></option>
+        <% }) %>
+      </select>
+      <select name="sort" class="px-3 py-1.5 border border-slate-300 rounded-md text-sm bg-white">
+        <option value="newest" <%= selectedSort === 'newest' ? 'selected' : '' %>>Newest</option>
+        <option value="title" <%= selectedSort === 'title' ? 'selected' : '' %>>Title A-Z</option>
+        <option value="rating" <%= selectedSort === 'rating' ? 'selected' : '' %>>Highest Rated</option>
+        <option value="year" <%= selectedSort === 'year' ? 'selected' : '' %>>Published Year</option>
+      </select>
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-1.5 rounded-md text-sm font-medium">Filter</button>
+    </form>
+    <a href="/books/export/csv" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-md text-sm font-medium">Export CSV</a>
+  </div>
+</div>
+
+<% if (books.length === 0) { %>
+  <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500">
+    No books match your search criteria.
+  </div>
+<% } else { %>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    <% books.forEach((book) => { %>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800"><%= book.genre %></span>
+            <span class="text-amber-500 text-sm font-semibold"><%= '★'.repeat(book.rating) %><%= '☆'.repeat(5 - book.rating) %></span>
+          </div>
+          <h2 class="text-lg font-bold text-slate-900 mb-1">
+            <a href="/books/<%= book._id %>" class="hover:text-indigo-600"><%= book.title %></a>
+          </h2>
+          <p class="text-sm text-slate-600 mb-2">
+            By:
+            <% book.authors.forEach((author, idx) => { %>
+              <a href="/authors/<%= author._id %>" class="text-indigo-600 hover:underline"><%= author.name %></a><%= idx < book.authors.length - 1 ? ', ' : '' %>
+            <% }) %>
+          </p>
+          <p class="text-xs text-slate-500 mb-3">ISBN: <%= book.isbn %> &middot; Year: <%= book.publishedYear %> &middot; Copies: <%= book.copiesAvailable %></p>
+          <% if (book.tags && book.tags.length > 0) { %>
+            <div class="flex flex-wrap gap-1 mb-3">
+              <% book.tags.forEach((tag) => { %>
+                <span class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded">#<%= tag %></span>
+              <% }) %>
+            </div>
+          <% } %>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-sm">
+          <a href="/books/<%= book._id %>" class="text-indigo-600 hover:underline font-medium">Details</a>
+          <div class="flex items-center gap-3">
+            <a href="/books/<%= book._id %>/edit" class="text-amber-600 hover:underline">Edit</a>
+            <form action="/books/<%= book._id %>?_method=DELETE" method="POST" class="delete-confirm-form" data-item-name="<%= book.title %>">
+              <button type="submit" class="text-rose-600 hover:underline">Delete</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+
+<% if (totalPages > 1) { %>
+  <div class="mt-8 flex items-center justify-center gap-2">
+    <% for (let p = 1; p <= totalPages; p += 1) { %>
+      <a
+        href="/books?page=<%= p %>&q=<%= encodeURIComponent(search) %>&genre=<%= encodeURIComponent(selectedGenre) %>&sort=<%= encodeURIComponent(selectedSort) %>"
+        class="px-3 py-1.5 rounded-md text-sm font-medium <%= p === currentPage ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100' %>"
+      >
+        <%= p %>
+      </a>
+    <% } %>
+  </div>
+<% } %>
+
+<%- include('../partials/footer') %>

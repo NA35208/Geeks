@@ -1,0 +1,39 @@
+<%- include('../partials/header') %>
+
+<div class="max-w-3xl mx-auto bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+  <div class="flex items-start justify-between gap-4 mb-4">
+    <div>
+      <span class="text-xs font-semibold uppercase px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800"><%= book.genre %></span>
+      <h1 class="text-3xl font-bold mt-2"><%= book.title %></h1>
+    </div>
+    <span class="text-amber-500 text-xl font-bold"><%= '★'.repeat(book.rating) %><%= '☆'.repeat(5 - book.rating) %></span>
+  </div>
+
+  <p class="text-slate-700 mb-4"><%= book.description || 'No description provided.' %></p>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-lg mb-6 text-sm">
+    <div><strong>ISBN:</strong> <%= book.isbn %></div>
+    <div><strong>Published:</strong> <%= book.publishedYear %></div>
+    <div><strong>Copies Available:</strong> <%= book.copiesAvailable %></div>
+  </div>
+
+  <h2 class="text-lg font-semibold mb-2">Authors</h2>
+  <ul class="list-disc pl-5 mb-6 space-y-1">
+    <% book.authors.forEach((author) => { %>
+      <li>
+        <a href="/authors/<%= author._id %>" class="text-indigo-600 hover:underline font-medium"><%= author.name %></a>
+        <span class="text-sm text-slate-500">(<%= author.nationality %>)</span>
+      </li>
+    <% }) %>
+  </ul>
+
+  <div class="flex items-center gap-3">
+    <a href="/books/<%= book._id %>/edit" class="bg-amber-500 hover:bg-amber-400 text-white px-4 py-2 rounded-md text-sm font-medium">Edit Book</a>
+    <form action="/books/<%= book._id %>?_method=DELETE" method="POST" class="delete-confirm-form" data-item-name="<%= book.title %>">
+      <button type="submit" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-md text-sm font-medium">Delete Book</button>
+    </form>
+    <a href="/books" class="ml-auto text-sm text-slate-600 hover:underline">Back to Books</a>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

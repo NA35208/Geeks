@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Persistent Support Assistant</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 1rem; }
+    .conv-id { font-family: monospace; font-size: 0.85rem; color: #475569; }
+    #messages { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem; min-height: 320px; max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+    .msg { padding: 0.65rem 0.9rem; border-radius: 8px; max-width: 85%; line-height: 1.4; }
+    .msg.user { background: #2563eb; color: #fff; align-self: flex-end; }
+    .msg.assistant { background: #e2e8f0; color: #0f172a; align-self: flex-start; }
+    form { display: flex; gap: 0.5rem; margin-top: 1rem; }
+    input[type="text"] { flex: 1; padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1rem; }
+    button { padding: 0.65rem 1rem; border: none; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #475569; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <h2>Customer Support Assistant</h2>
+      <div class="conv-id">Conversation: <span id="convIdLabel">loading...</span></div>
+    </div>
+    <button type="button" class="secondary" id="newConvBtn">New Conversation</button>
+  </div>
+
+  <div id="messages"></div>
+
+  <form id="chatForm">
+    <input type="text" id="messageInput" placeholder="Ask about your order..." required />
+    <button type="submit">Send</button>
+  </form>
+
+  <script>
+    const STORAGE_KEY = "week7_day1_conversation_id";
+    const messagesEl = document.getElementById("messages");
+    const convIdLabel = document.getElementById("convIdLabel");
+    const chatForm = document.getElementById("chatForm");
+    const messageInput = document.getElementById("messageInput");
+    const newConvBtn = document.getElementById("newConvBtn");
+
+    let currentConversationId = localStorage.getItem(STORAGE_KEY) || "";
+
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function renderTurns(turns) {
+      messagesEl.innerHTML = "";
+      for (const turn of turns) {
+        appendMessage("user", turn.user);
+        appendMessage("assistant", turn.assistant);
+      }
+    }
+
+    async function createNewConversation() {
+      const resp = await fetch("/conversations", { method: "POST" });
+      const data = await resp.json();
+      currentConversationId = data.conversation_id;
+      localStorage.setItem(STORAGE_KEY, currentConversationId);
+      convIdLabel.textContent = currentConversationId;
+      renderTurns([]);
+    }
+
+    async function restoreOrInitConversation() {
+      if (currentConversationId) {
+        const resp = await fetch(`/conversations/${encodeURIComponent(currentConversationId)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          convIdLabel.textContent = data.conversation_id;
+          renderTurns(data.turns || []);
+          return;
+        }
+      }
+      await createNewConversation();
+    }
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = messageInput.value.trim();
+      if (!text) return;
+      messageInput.value = "";
+      appendMessage("user", text);
+
+      const resp = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversation_id: currentConversationId, message: text })
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        currentConversationId = data.conversation_id;
+        localStorage.setItem(STORAGE_KEY, currentConversationId);
+        convIdLabel.textContent = currentConversationId;
+        appendMessage("assistant", data.reply);
+      } else {
+        appendMessage("assistant", data.error || "Request failed");
+      }
+    });
+
+    newConvBtn.addEventListener("click", createNewConversation);
+    restoreOrInitConversation();
+  </script>
+</body>
+</html>
