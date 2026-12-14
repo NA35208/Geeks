@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Safe Support Ticket Assistant</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 1rem; flex-wrap: wrap; }
+    .conv-id { font-family: monospace; font-size: 0.85rem; color: #475569; }
+    .panel { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+    #messages { min-height: 220px; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+    .msg { padding: 0.65rem 0.9rem; border-radius: 8px; max-width: 85%; line-height: 1.4; }
+    .msg.user { background: #2563eb; color: #fff; align-self: flex-end; }
+    .msg.assistant { background: #e2e8f0; color: #0f172a; align-self: flex-start; }
+    form { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    input[type="text"] { flex: 1; padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1rem; }
+    button { padding: 0.55rem 0.95rem; border: none; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #475569; }
+    button.danger { background: #dc2626; }
+    button.warn { background: #d97706; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .action-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.85rem; margin-top: 0.75rem; background: #f8fafc; }
+    .action-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; }
+    .badge { padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; }
+    .badge.pending { background: #fef3c7; color: #92400e; }
+    .badge.completed { background: #dcfce7; color: #166534; }
+    .badge.cancelled { background: #f1f5f9; color: #475569; }
+    .badge.expired { background: #fee2e2; color: #991b1b; }
+    .badge.uncertain, .badge.approved { background: #ffedd5; color: #9a3412; }
+    .meta { font-size: 0.85rem; color: #475569; margin: 0.25rem 0; font-family: monospace; }
+    .btn-row { display: flex; gap: 0.5rem; margin-top: 0.65rem; }
+    .status-banner { font-size: 0.9rem; margin-top: 0.5rem; padding: 0.5rem; border-radius: 6px; background: #f1f5f9; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0;">Customer Support Assistant (Confirmed Actions)</h2>
+      <div class="conv-id">Conversation: <span id="convIdLabel">loading...</span></div>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+      <button type="button" class="secondary" id="refreshTicketsBtn">Inspect Business Tickets</button>
+      <button type="button" class="secondary" id="newConvBtn">New Conversation</button>
+    </div>
+  </div>
+
+  <div id="messages" class="panel"></div>
+
+  <form id="chatForm">
+    <input type="text" id="messageInput" placeholder="e.g. Prepare a support ticket for order A104. The package is delayed and I would like an investigation." required />
+    <button type="submit">Send</button>
+  </form>
+
+  <div class="panel">
+    <h3 style="margin-top:0;">Actions</h3>
+    <div id="actionsList">No actions yet.</div>
+    <div id="statusNotice" class="status-banner" style="display:none;"></div>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0;">Business Tickets (demo-user-1)</h3>
+    <div id="ticketsList">Click "Inspect Business Tickets" to check the business service.</div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "week9_day1_conversation_id";
+    const messagesEl = document.getElementById("messages");
+    const actionsListEl = document.getElementById("actionsList");
+    const ticketsListEl = document.getElementById("ticketsList");
+    const statusNoticeEl = document.getElementById("statusNotice");
+    const convIdLabel = document.getElementById("convIdLabel");
+    const chatForm = document.getElementById("chatForm");
+    const messageInput = document.getElementById("messageInput");
+    const newConvBtn = document.getElementById("newConvBtn");
+    const refreshTicketsBtn = document.getElementById("refreshTicketsBtn");
+
+    let currentConversationId = localStorage.getItem(STORAGE_KEY) || "";
+
+    function showNotice(text) {
+      statusNoticeEl.style.display = "block";
+      statusNoticeEl.textContent = text;
+    }
+
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function renderTurns(turns) {
+      messagesEl.innerHTML = "";
+      for (const turn of turns) {
+        appendMessage("user", turn.user);
+        appendMessage("assistant", turn.assistant);
+      }
+    }
+
+    function renderActions(actions) {
+      if (!actions || actions.length === 0) {
+        actionsListEl.textContent = "No actions yet.";
+        return;
+      }
+      actionsListEl.innerHTML = "";
+      for (const action of actions) {
+        const card = document.createElement("div");
+        card.className = "action-card";
+
+        const header = document.createElement("div");
+        header.className = "action-header";
+        header.innerHTML = `<strong>${action.tool_name} (${action.payload.order_id})</strong><span class="badge ${action.status}">${action.status}</span>`;
+        card.appendChild(header);
+
+        const summaryDiv = document.createElement("div");
+        summaryDiv.textContent = `Summary: ${action.summary}`;
+        card.appendChild(summaryDiv);
+
+        const metaDiv = document.createElement("div");
+        metaDiv.className = "meta";
+        metaDiv.textContent = `Action ID: ${action.action_id} | Expires: ${action.expires_at}`;
+        card.appendChild(metaDiv);
+
+        if (action.ticket_id) {
+          const ticketDiv = document.createElement("div");
+          ticketDiv.className = "meta";
+          ticketDiv.textContent = `Verified Ticket ID: ${action.ticket_id}`;
+          card.appendChild(ticketDiv);
+        }
+
+        if (action.last_error) {
+          const errDiv = document.createElement("div");
+          errDiv.className = "meta";
+          errDiv.style.color = "#9a3412";
+          errDiv.textContent = `Note: ${action.last_error}`;
+          card.appendChild(errDiv);
+        }
+
+        const btnRow = document.createElement("div");
+        btnRow.className = "btn-row";
+
+        if (action.status === "pending") {
+          const confirmBtn = document.createElement("button");
+          confirmBtn.textContent = "Confirm";
+          confirmBtn.onclick = () => handleConfirm(action.action_id);
+          const cancelBtn = document.createElement("button");
+          cancelBtn.textContent = "Cancel";
+          cancelBtn.className = "danger";
+          cancelBtn.onclick = () => handleCancel(action.action_id);
+          btnRow.appendChild(confirmBtn);
+          btnRow.appendChild(cancelBtn);
+        } else if (action.status === "uncertain" || action.status === "approved") {
+          const recoverBtn = document.createElement("button");
+          recoverBtn.textContent = "Recover";
+          recoverBtn.className = "warn";
+          recoverBtn.onclick = () => handleRecover(action.action_id);
+          btnRow.appendChild(recoverBtn);
+        }
+
+        if (btnRow.children.length > 0) {
+          card.appendChild(btnRow);
+        }
+        actionsListEl.appendChild(card);
+      }
+    }
+
+    async function refreshConversation() {
+      if (!currentConversationId) return;
+      const resp = await fetch(`/conversations/${encodeURIComponent(currentConversationId)}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        convIdLabel.textContent = data.conversation_id;
+        renderTurns(data.turns || []);
+        renderActions(data.actions || []);
+        return true;
+      }
+      return false;
+    }
+
+    async function refreshTickets() {
+      const resp = await fetch("/tickets");
+      const data = await resp.json();
+      if (!resp.ok) {
+        ticketsListEl.textContent = `Business service unavailable (${data.error_code || resp.status}).`;
+        return;
+      }
+      const tickets = data.tickets || [];
+      if (tickets.length === 0) {
+        ticketsListEl.textContent = "No business tickets exist yet.";
+        return;
+      }
+      ticketsListEl.innerHTML = tickets
+        .map((t) => `<div class="meta">${t.ticket_id} | Order: ${t.order_id} | Action: ${t.action_id} | ${t.summary}</div>`)
+        .join("");
+    }
+
+    async function handleConfirm(actionId) {
+      const resp = await fetch(`/actions/${encodeURIComponent(actionId)}/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      });
+      const data = await resp.json();
+      showNotice(
+        resp.ok
+          ? `Confirmed ${actionId}: status=${data.status}, ticket_id=${data.ticket_id}`
+          : `Confirm rejected/uncertain (${resp.status}): ${data.message || data.error}`
+      );
+      await refreshConversation();
+      await refreshTickets();
+    }
+
+    async function handleCancel(actionId) {
+      const resp = await fetch(`/actions/${encodeURIComponent(actionId)}/cancel`, { method: "POST" });
+      const data = await resp.json();
+      showNotice(resp.ok ? `Cancelled ${actionId}` : `Cancel failed: ${data.message || data.error}`);
+      await refreshConversation();
+    }
+
+    async function handleRecover(actionId) {
+      const resp = await fetch(`/actions/${encodeURIComponent(actionId)}/recover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      });
+      const data = await resp.json();
+      showNotice(
+        resp.ok
+          ? `Recovered ${actionId}: ticket_id=${data.ticket_id}`
+          : `Recovery status (${resp.status}): ${data.message || data.error}`
+      );
+      await refreshConversation();
+      await refreshTickets();
+    }
+
+    async function createNewConversation() {
+      const resp = await fetch("/conversations", { method: "POST" });
+      const data = await resp.json();
+      currentConversationId = data.conversation_id;
+      localStorage.setItem(STORAGE_KEY, currentConversationId);
+      convIdLabel.textContent = currentConversationId;
+      renderTurns([]);
+      renderActions([]);
+      statusNoticeEl.style.display = "none";
+    }
+
+    async function restoreOrInitConversation() {
+      if (currentConversationId) {
+        const ok = await refreshConversation();
+        if (ok) {
+          await refreshTickets();
+          return;
+        }
+      }
+      await createNewConversation();
+      await refreshTickets();
+    }
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = messageInput.value.trim();
+      if (!text) return;
+      messageInput.value = "";
+      appendMessage("user", text);
+
+      const resp = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversation_id: currentConversationId, message: text })
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        currentConversationId = data.conversation_id;
+        localStorage.setItem(STORAGE_KEY, currentConversationId);
+        convIdLabel.textContent = currentConversationId;
+        appendMessage("assistant", data.reply);
+        renderActions(data.actions || []);
+      } else {
+        appendMessage("assistant", data.error || "Request failed");
+      }
+    });
+
+    newConvBtn.addEventListener("click", createNewConversation);
+    refreshTicketsBtn.addEventListener("click", refreshTickets);
+    restoreOrInitConversation();
+  </script>
+</body>
+</html>
